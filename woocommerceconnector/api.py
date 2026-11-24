@@ -9,7 +9,7 @@ from .exceptions import woocommerceError
 from .sync_orders import sync_orders, close_synced_woocommerce_orders
 from .sync_customers import sync_customers
 from .sync_products import sync_products, update_item_stock_qty
-from .utils import disable_woocommerce_sync_on_exception, make_woocommerce_log
+from .utils import disable_woocommerce_sync_on_exception, make_woocommerce_log, is_payment_required_error
 from frappe.utils.background_jobs import enqueue
 
 @frappe.whitelist()
@@ -47,25 +47,44 @@ def sync_woocommerce_resources():
             frappe.local.form_dict.count_dict["customers"] = 0
             frappe.local.form_dict.count_dict["products"] = 0
             frappe.local.form_dict.count_dict["orders"] = 0
-            sync_products(woocommerce_settings.price_list, woocommerce_settings.warehouse, True if woocommerce_settings.sync_items_from_woocommerce_to_erp == 1 else False)
-            sync_customers()
-            sync_orders()
+
+            # Each stage runs on its own: a failure in one (e.g. a customer rejected by
+            # validation) is logged and must not skip the stages after it, in particular
+            # the stock push to the website.
+            stages = [
+                ("products", lambda: sync_products(woocommerce_settings.price_list, woocommerce_settings.warehouse,
+                    True if woocommerce_settings.sync_items_from_woocommerce_to_erp == 1 else False)),
+                ("customers", sync_customers),
+                ("orders", sync_orders),
+            ]
             # close_synced_woocommerce_orders() # DO NOT GLOBALLY CLOSE
             if woocommerce_settings.sync_item_qty_from_erpnext_to_woocommerce:
-                update_item_stock_qty()
-            frappe.db.set_value("WooCommerce Config", None, "last_sync_datetime", sync_start_time)
-            make_woocommerce_log(title="Sync Completed", status="Success", method=frappe.local.form_dict.cmd, 
-                message= "Updated {customers} customer(s), {products} item(s), {orders} order(s)".format(**frappe.local.form_dict.count_dict))
+                stages.append(("stock", update_item_stock_qty))
+
+            failed_stages = [name for name, stage in stages if not run_sync_stage(name, stage)]
+
+            # Only move the sync window forward when every stage finished; otherwise the
+            # next run picks up again from the same point.
+            if not failed_stages:
+                frappe.db.set_value("WooCommerce Config", None, "last_sync_datetime", sync_start_time)
+                frappe.db.commit()
+                make_woocommerce_log(title="Sync Completed", status="Success", method=frappe.local.form_dict.cmd,
+                    message= "Updated {customers} customer(s), {products} item(s), {orders} order(s)".format(**frappe.local.form_dict.count_dict))
+            else:
+                make_woocommerce_log(title="Sync finished with errors in: {0}".format(", ".join(failed_stages)),
+                    status="Error", method="sync_woocommerce_resources",
+                    message="Stages that failed: {0}. The other stages ran. Updated {customers} customer(s), {products} item(s), {orders} order(s)".format(
+                        ", ".join(failed_stages), **frappe.local.form_dict.count_dict))
 
         except Exception as e:
-            if e.args[0] and hasattr(e.args[0], "startswith") and e.args[0].startswith("402"):
+            if is_payment_required_error(e):
                 make_woocommerce_log(title="woocommerce has suspended your account", status="Error",
                     method="sync_woocommerce_resources", message=_("""woocommerce has suspended your account till
                     you complete the payment. We have disabled ERPNext woocommerce Sync. Please enable it once
                     your complete the payment at woocommerce."""), exception=True)
 
                 disable_woocommerce_sync_on_exception()
-            
+
             else:
                 make_woocommerce_log(title="sync has terminated", status="Error", method="sync_woocommerce_resources",
                     message=frappe.get_traceback(), exception=True)
@@ -77,6 +96,20 @@ def sync_woocommerce_resources():
             method="sync_woocommerce_resources",
             message=_("""woocommerce connector is not enabled. Click on 'Connect to woocommerce' to connect ERPNext and your woocommerce store."""),
             exception=True)
+
+def run_sync_stage(name, stage):
+    """Run one sync stage. Returns True on success; logs and returns False on error.
+    A 402 (account suspended) is re-raised so the whole sync stops and gets disabled."""
+    try:
+        stage()
+        frappe.db.commit()
+        return True
+    except Exception as e:
+        if is_payment_required_error(e):
+            raise
+        make_woocommerce_log(title="sync stage '{0}' failed: {1}".format(name, e), status="Error",
+            method="sync_woocommerce_resources", message=frappe.get_traceback(), exception=True)
+        return False
 
 def validate_woocommerce_settings(woocommerce_settings):
     """

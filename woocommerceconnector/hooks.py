@@ -81,6 +81,9 @@ doc_events = {
 scheduler_events = {
 	"hourly": [
 		"woocommerceconnector.api.check_hourly_sync"
+	],
+	"daily": [
+		"woocommerceconnector.website_refresh.daily_refresh_website_products"
 	]
 }
 

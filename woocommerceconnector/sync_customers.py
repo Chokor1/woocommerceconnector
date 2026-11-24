@@ -3,7 +3,7 @@ import frappe
 from frappe import _
 import requests.exceptions
 from .woocommerce_requests import get_woocommerce_customers, post_request, put_request
-from .utils import make_woocommerce_log
+from .utils import make_woocommerce_log, is_payment_required_error
 
 def sync_customers():
     woocommerce_customer_list = []
@@ -65,10 +65,12 @@ def create_customer(woocommerce_customer, woocommerce_customer_list):
             message= "create customer",request_data=woocommerce_customer, exception=False)
             
     except Exception as e:
-        if e.args[0] and e.args[0].startswith("402"):
+        if is_payment_required_error(e):
             raise e
         else:
-            make_woocommerce_log(title=e, status="Error", method="create_customer", message=frappe.get_traceback(),
+            # e.g. the Customer is rejected by a validation (invalid NIF, duplicate name):
+            # log it and carry on with the next customer
+            make_woocommerce_log(title="create customer failed: {0}".format(e), status="Error", method="create_customer", message=frappe.get_traceback(),
                 request_data=woocommerce_customer, exception=True)
         
 def create_customer_address(customer, woocommerce_customer):

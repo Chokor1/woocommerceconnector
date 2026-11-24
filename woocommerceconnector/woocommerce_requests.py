@@ -54,7 +54,7 @@ def get_request_request(path, settings=None):
         
         #r.raise_for_status()
         # manually raise for status to get more info from error (message details)
-        if r.status_code != requests.codes.ok:
+        if not (200 <= r.status_code < 300):
             make_woocommerce_log(title="WooCommerce get error {0}".format(r.status_code), 
                 status="Error", 
                 method="get_request", 
@@ -88,7 +88,7 @@ def post_request(path, data):
         
         #r.raise_for_status()
         # manually raise for status to get more info from error (message details)
-        if r.status_code != requests.codes.ok:
+        if not (200 <= r.status_code < 300):
             make_woocommerce_log(title="WooCommerce post error {0}".format(r.status_code), 
                 status="Error", 
                 method="post_request", 
@@ -119,7 +119,7 @@ def put_request(path, data):
         
         #r.raise_for_status()
         # manually raise for status to get more info from error (message details)
-        if r.status_code != requests.codes.ok:
+        if not (200 <= r.status_code < 300):
             make_woocommerce_log(title="WooCommerce put error {0}".format(r.status_code), 
                 status="Error", 
                 method="put_request", 
@@ -191,7 +191,7 @@ def get_woocommerce_items(ignore_filter_conditions=False):
     response = get_request_request('products?per_page={0}&{1}'.format(_per_page,filter_condition) )
     woocommerce_products.extend(response.json())
 
-    for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+    for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
         response = get_request_request('products?per_page={0}&page={1}&{2}'.format(_per_page,page_idx+1,filter_condition) )
         woocommerce_products.extend(response.json())
 
@@ -205,7 +205,7 @@ def get_woocommerce_item_variants(woocommerce_product_id):
     response = get_request_request('products/{0}/variations?per_page={1}&{2}'.format(woocommerce_product_id,_per_page,filter_condition))
     woocommerce_product_variants.extend(response.json()) 
     
-    for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+    for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
         response = get_request_request('products/{0}/variations?per_page={1}&page={2}&{3}'.format(woocommerce_product_id, _per_page, page_idx+1, filter_condition))
         woocommerce_product_variants.extend(response.json())
     
@@ -228,7 +228,7 @@ def get_woocommerce_orders(order_status):
     response = get_request_request('orders?per_page={0}&status={1}'.format(_per_page,order_status))
     woocommerce_orders.extend(response.json())
         
-    for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+    for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
         response = get_request_request('orders?per_page={0}&page={1}&status={2}'.format(_per_page,page_idx+1,order_status))
         woocommerce_orders.extend(response.json())
 
@@ -245,7 +245,7 @@ def get_woocommerce_customers(ignore_filter_conditions=False):
         response = get_request_request('customers?per_page={0}&{1}'.format(_per_page,filter_condition))
         woocommerce_customers.extend(response.json())
 
-        for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+        for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
             response = get_request_request('customers?per_page={0}&page={1}&{2}'.format(_per_page,page_idx+1,filter_condition))
             woocommerce_customers.extend(response.json())
 
@@ -258,7 +258,7 @@ def get_woocommerce_categories():
     response = get_request_request('products/categories?per_page={0}'.format(_per_page))
     woocommerce_categories.extend(response.json())
 
-    for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+    for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
         response = get_request_request('products/categories?per_page={0}&page={1}'.format(_per_page, page_idx+1))
         woocommerce_categories.extend(response.json())
 
@@ -281,7 +281,7 @@ def get_woocommerce_brands():
         response = get_request_request('products/brands?per_page={0}'.format(_per_page))
         woocommerce_brands.extend(response.json())
 
-        for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+        for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
             response = get_request_request('products/brands?per_page={0}&page={1}'.format(_per_page, page_idx+1))
             woocommerce_brands.extend(response.json())
 
@@ -293,7 +293,7 @@ def get_woocommerce_brands():
             response = get_request_request('products/attributes/pwb-brand/terms?per_page={0}'.format(_per_page))
             woocommerce_brands.extend(response.json())
 
-            for page_idx in range(1, int( response.headers.get('X-WP-TotalPages')) or 1):
+            for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
                 response = get_request_request('products/attributes/pwb-brand/terms?per_page={0}&page={1}'.format(_per_page, page_idx+1))
                 woocommerce_brands.extend(response.json())
 

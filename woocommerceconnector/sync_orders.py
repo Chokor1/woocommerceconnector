@@ -2,7 +2,7 @@ from __future__ import unicode_literals
 import frappe
 from frappe import _
 from .exceptions import woocommerceError
-from .utils import make_woocommerce_log
+from .utils import make_woocommerce_log, is_payment_required_error
 from .sync_customers import create_customer, create_customer_address, create_customer_contact
 from frappe.utils import flt, nowdate, cint
 from .woocommerce_requests import get_request, get_woocommerce_orders, get_woocommerce_tax, get_woocommerce_customer, put_request
@@ -25,22 +25,22 @@ def sync_woocommerce_orders():
         for woocommerce_order in get_woocommerce_orders(woocommerce_order_status):
             so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
             if not so:
-                if valid_customer_and_product(woocommerce_order):
-                    try:
+                try:
+                    if valid_customer_and_product(woocommerce_order):
                         create_order(woocommerce_order, woocommerce_settings)
                         frappe.local.form_dict.count_dict["orders"] += 1
 
-                    except woocommerceError as e:
-                        make_woocommerce_log(status="Error", method="sync_woocommerce_orders", message=frappe.get_traceback(),
+                except Exception as e:
+                    if is_payment_required_error(e):
+                        raise e
+                    else:
+                        make_woocommerce_log(title="order {0} not imported: {1}".format(woocommerce_order.get("id"), e), status="Error", method="sync_woocommerce_orders", message=frappe.get_traceback(),
                             request_data=woocommerce_order, exception=True)
-                    except Exception as e:
-                        if e.args and e.args[0] and e.args[0].decode("utf-8").startswith("402"):
-                            raise e
-                        else:
-                            make_woocommerce_log(title=e.message, status="Error", method="sync_woocommerce_orders", message=frappe.get_traceback(),
-                                request_data=woocommerce_order, exception=True)
-            # close this order as synced
-            close_synced_woocommerce_order(woocommerce_order.get("id"))
+                # close this order as synced, but only once it really exists in ERPNext;
+                # a failed order stays open on WooCommerce and is retried on the next sync
+                so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
+            if so:
+                close_synced_woocommerce_order(woocommerce_order.get("id"))
                 
 def get_woocommerce_order_status_for_import():
     status_list = []
@@ -146,10 +146,10 @@ def create_new_customer_of_guest(woocommerce_order):
             message= "create customer",request_data=woocommerce_order, exception=False)
             
     except Exception as e:
-        if e.args[0] and e.args[0].startswith("402"):
+        if is_payment_required_error(e):
             raise e
         else:
-            make_woocommerce_log(title="{0}".format(e), status="Error", method="create_new_customer_of_guest", message=frappe.get_traceback(),
+            make_woocommerce_log(title="create guest customer failed: {0}".format(e), status="Error", method="create_new_customer_of_guest", message=frappe.get_traceback(),
                 request_data=woocommerce_order, exception=True)
         
 def get_country_name(code):
@@ -179,7 +179,10 @@ def create_sales_order(woocommerce_order, woocommerce_settings, company=None):
     elif backup_customer:
         customer = backup_customer[0]['name']
     else:
-        frappe.log_error("No customer found. This should never happen.")
+        # the customer could not be created (see the create customer error log); do not
+        # try to build a Sales Order without one
+        frappe.throw(_("No ERPNext customer for WooCommerce order {0} (customer id {1}); check the 'create customer' error log").format(
+            woocommerce_order.get("id"), woocommerce_order.get("customer_id")), woocommerceError)
 
     so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
     if not so:
@@ -274,8 +277,8 @@ def get_customer_address_from_order(type, woocommerce_order, customer):
             address_name = address_name.name
 
         except Exception as e:
-            make_woocommerce_log(title=e, status="Error", method="create_customer_address", message=frappe.get_traceback(),
-                    request_data=woocommerce_customer, exception=True)
+            make_woocommerce_log(title="create address failed: {0}".format(e), status="Error", method="create_customer_address", message=frappe.get_traceback(),
+                    request_data=woocommerce_order, exception=True)
 
     return address_name
 
@@ -452,5 +455,5 @@ def close_synced_woocommerce_order(wooid):
         put_request("orders/{0}".format(wooid), order_data)
             
     except requests.exceptions.HTTPError as e:
-        make_woocommerce_log(title=e.message, status="Error", method="close_synced_woocommerce_order", message=frappe.get_traceback(),
-            request_data=woocommerce_order, exception=True)
+        make_woocommerce_log(title="{0}".format(e), status="Error", method="close_synced_woocommerce_order", message=frappe.get_traceback(),
+            request_data={"order_id": wooid}, exception=True)

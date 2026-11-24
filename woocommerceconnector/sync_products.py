@@ -4,7 +4,7 @@ from frappe.utils import cstr
 from frappe import _
 import requests.exceptions
 from .exceptions import woocommerceError
-from .utils import make_woocommerce_log, disable_woocommerce_sync_for_item
+from .utils import make_woocommerce_log, disable_woocommerce_sync_for_item, is_payment_required_error
 from erpnext.stock.utils import get_bin
 from frappe.utils import cstr, flt, cint, get_files_path
 from .woocommerce_requests import post_request, get_woocommerce_items,get_woocommerce_item_variants,  put_request, get_woocommerce_item_image, get_woocommerce_categories, create_woocommerce_category, get_woocommerce_brands, create_woocommerce_brand
@@ -522,7 +522,9 @@ def sync_item_with_woocommerce(item, price_list, warehouse, woocommerce_item=Non
     else:
         item_data["id"] = item.get("woocommerce_product_id")
         try:
-            put_request("products/{0}".format(item.get("woocommerce_product_id")), item_data)
+            response = put_request("products/{0}".format(item.get("woocommerce_product_id")), item_data)
+            if not item.get("has_variants"):
+                apply_price_visibility(item.get("woocommerce_product_id"), bool(item_data.get("regular_price")), response)
 
         except requests.exceptions.HTTPError as e:
             if e.args[0] and (e.args[0].startswith("404") or e.args[0].startswith("400")):
@@ -561,6 +563,17 @@ def sync_item_with_woocommerce(item, price_list, warehouse, woocommerce_item=Non
 
 def create_new_item_to_woocommerce(item, item_data, erp_item, variant_item_name_list):
     new_item = post_request("products", item_data)
+
+    if not (isinstance(new_item, dict) and new_item.get("id")):
+        # post_request returns the error body instead of raising. Saving here stored an
+        # empty id (and bumped Item.modified, so the item was re-sent every hour).
+        error = new_item if isinstance(new_item, dict) else {}
+        hint = ""
+        if error.get("code") == "product_invalid_sku":
+            hint = " The SKU already exists on the website (product id {0}); link that product to this item (WooCommerce Product ID) or change the SKU.".format(
+                (error.get("data") or {}).get("resource_id"))
+        raise woocommerceError("WooCommerce did not create product for item {0}: {1}.{2}".format(
+            erp_item.name, error.get("message") or new_item, hint))
 
     erp_item.woocommerce_product_id = new_item.get("id")
 
@@ -649,16 +662,63 @@ def get_variant_attributes(item, price_list, warehouse):
         })
     return variant_list, options, variant_item_name
 
+HIDDEN_NO_PRICE_META = "erp_hidden_no_price"
+
+def get_item_website_price(item_code, price_list):
+    """The selling price ERPNext itself would use today: general (no customer/supplier)
+    Item Price in stock UOM, newest valid_from not in the future. Returns 0 when none."""
+    rows = frappe.db.sql("""
+        SELECT ip.price_list_rate
+        FROM `tabItem Price` ip
+        JOIN `tabItem` i ON i.name = ip.item_code
+        WHERE ip.price_list = %(price_list)s AND ip.item_code = %(item_code)s
+          AND IFNULL(ip.customer, '') = '' AND IFNULL(ip.supplier, '') = ''
+          AND IFNULL(ip.uom, '') IN ('', i.stock_uom)
+          AND (ip.valid_from IS NULL OR ip.valid_from <= CURDATE())
+          AND (ip.valid_upto IS NULL OR ip.valid_upto >= CURDATE())
+          AND ip.price_list_rate > 0
+        ORDER BY ip.valid_from DESC, ip.modified DESC
+        LIMIT 1""", {"price_list": price_list, "item_code": item_code})
+    return flt(rows[0][0]) if rows else 0
+
+def get_price_visibility_change(has_price, product):
+    """What to change on a website product so it is only shown with a price.
+    product is the WooCommerce product dict (status + meta_data). Returns a dict of
+    fields to update, or {} when nothing has to change.
+    - no price and published   -> draft, remembered with meta HIDDEN_NO_PRICE_META
+    - price and hidden by us   -> published again, marker cleared
+    Products someone else left in draft are never published."""
+    if not isinstance(product, dict) or not product.get("id"):
+        return {}
+    hidden_by_us = any(m.get("key") == HIDDEN_NO_PRICE_META and cstr(m.get("value")) == "1"
+        for m in (product.get("meta_data") or []))
+    status = product.get("status")
+    if not has_price and status == "publish":
+        return {"status": "draft", "meta_data": [{"key": HIDDEN_NO_PRICE_META, "value": "1"}]}
+    if has_price and hidden_by_us:
+        change = {"meta_data": [{"key": HIDDEN_NO_PRICE_META, "value": "0"}]}
+        if status == "draft":
+            change["status"] = "publish"
+        return change
+    return {}
+
+def apply_price_visibility(woocommerce_product_id, has_price, product):
+    change = get_price_visibility_change(has_price, product)
+    if change:
+        put_request("products/{0}".format(woocommerce_product_id), change)
+    return change
+
 def get_price_and_stock_details(item, warehouse, price_list):
     actual_qty = frappe.db.get_value("Bin", {"item_code":item.get("item_code"), "warehouse": warehouse}, "actual_qty")
     reserved_qty = frappe.db.get_value("Bin", {"item_code":item.get("item_code"), "warehouse": warehouse}, "reserved_qty")
     qty = (actual_qty or 0) - (reserved_qty or 0)
-    price = frappe.db.get_value("Item Price", 
-            {"price_list": price_list, "item_code": item.get("item_code")}, "price_list_rate")
+    price = get_item_website_price(item.get("item_code"), price_list)
 
-    item_price_and_quantity = {
-        "regular_price": "{0}".format(flt(price)) #only update regular price
-    }
+    item_price_and_quantity = {}
+    if price:
+        item_price_and_quantity["regular_price"] = "{0}".format(flt(price)) #only update regular price
+    # without an ERPNext price we send no price at all: sending "0" wiped the website
+    # price; the product is hidden instead (see apply_price_visibility)
 
     if item.weight_per_unit:
         if item.weight_uom and item.weight_uom.lower() in ["kg", "g", "oz", "lb", "lbs"]:
@@ -666,10 +726,9 @@ def get_price_and_stock_details(item, warehouse, price_list):
                 "weight": "{0}".format(get_weight_in_woocommerce_unit(item.weight_per_unit, item.weight_uom))
             })
 
-    if item.stock_keeping_unit:
-        item_price_and_quantity = {
-        "sku": "{0}".format(item.stock_keeping_unit)
-    }
+    if item.get("stock_keeping_unit"):
+        # used to replace the whole dict, dropping price and stock
+        item_price_and_quantity["sku"] = "{0}".format(item.stock_keeping_unit)
 
     if item.get("sync_qty_with_woocommerce"):
         item_price_and_quantity.update({
@@ -755,7 +814,7 @@ def update_item_stock_qty(force=False):
                 request_data=item, exception=True)
 
         except Exception as e:
-            if e.args[0] and e.args[0].startswith("402"):
+            if is_payment_required_error(e):
                 raise e
             else:
                 make_woocommerce_log(title="{0}".format(e), status="Error", method="sync_woocommerce_items", message=frappe.get_traceback(),
@@ -800,7 +859,7 @@ def update_item_stock(item_code, woocommerce_settings, bin=None, force=False):
                     put_request(resource, item_data)
                 except requests.exceptions.HTTPError as e:
                     if e.args[0] and e.args[0].startswith("404"):
-                        make_woocommerce_log(title=e.message, status="Error", method="update_item_stock", message=frappe.get_traceback(),
+                        make_woocommerce_log(title="{0}".format(e), status="Error", method="update_item_stock", message=frappe.get_traceback(),
                             request_data=item_data, exception=True)
                         disable_woocommerce_sync_for_item(item)
                     else:
