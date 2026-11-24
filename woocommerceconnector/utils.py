@@ -5,7 +5,7 @@
 from __future__ import unicode_literals
 import frappe
 import json
-from frappe.utils import cstr
+from frappe.utils import cstr, cint, add_days, nowdate
 from .exceptions import woocommerceSetupError
 
 def disable_woocommerce_sync_for_item(item, rollback=False):
@@ -34,7 +34,7 @@ def is_woocommerce_enabled():
 	
 	return True
 	
-LOG_STATUSES = ("Queued", "Error", "Success", "Started")
+LOG_STATUSES = ("Queued", "Error", "Success", "Started", "Warning")
 
 def is_payment_required_error(e):
 	"""True when WooCommerce answered 402 (account suspended); that must still stop the sync."""
@@ -85,3 +85,23 @@ def _make_woocommerce_log(title, status, method, message, exception, name, reque
 
 		log.save(ignore_permissions=True)
 		frappe.db.commit()
+
+def delete_old_woocommerce_logs():
+	"""Daily: delete woocommerce Log rows older than WooCommerce Config.log_retention_days
+	(default 30, 0 = keep). Deleted in chunks so a large backlog does not hold long locks."""
+	# raw value: get_single_value casts a never-saved Int to 0, which would mean "keep all"
+	raw = frappe.db.sql("""SELECT `value` FROM `tabSingles`
+		WHERE `doctype` = 'WooCommerce Config' AND `field` = 'log_retention_days'""")
+	days = cint(raw[0][0]) if raw and raw[0][0] not in (None, "") else 30
+	if days <= 0:
+		return 0
+	cutoff = add_days(nowdate(), -days)
+	deleted = 0
+	while True:
+		frappe.db.sql("DELETE FROM `tabwoocommerce Log` WHERE creation < %s LIMIT 5000", cutoff)
+		count = frappe.db._cursor.rowcount
+		frappe.db.commit()
+		deleted += count
+		if count < 5000:
+			break
+	return deleted

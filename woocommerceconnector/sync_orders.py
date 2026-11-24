@@ -3,7 +3,7 @@ import frappe
 from frappe import _
 from .exceptions import woocommerceError
 from .utils import make_woocommerce_log, is_payment_required_error
-from .sync_customers import create_customer, create_customer_address, create_customer_contact
+from .sync_customers import create_customer, create_customer_address, create_customer_contact, find_matching_customer, insert_web_customer, get_store_nif
 from frappe.utils import flt, nowdate, cint
 from .woocommerce_requests import get_request, get_woocommerce_orders, get_woocommerce_tax, get_woocommerce_customer, put_request
 from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note, make_sales_invoice
@@ -123,18 +123,24 @@ def create_new_customer_of_guest(woocommerce_order):
     cust_info = woocommerce_order.get("billing")
         
     try:
-        customer = frappe.get_doc({
-            "doctype": "Customer",
+        cust_name = "{0} {1}".format(cust_info["first_name"], cust_info["last_name"]).strip()
+        store_nif = get_store_nif(cust_info, {"meta_data": woocommerce_order.get("meta_data")})
+        match = find_matching_customer(cust_info.get("email"), cust_name, store_nif)
+        if match:
+            # known buyer: the order is booked on the existing customer (see create_sales_order)
+            make_woocommerce_log(title="Guest order {0} matched existing customer {1}".format(woocommerce_order.get("id"), match),
+                status="Success", method="create_new_customer_of_guest", message="Matched by e-mail or name; no new customer created.",
+                request_data=woocommerce_order)
+            return
+        customer = insert_web_customer({
             "name": cust_id,
-            "customer_name" : "{0} {1}".format(cust_info["first_name"], cust_info["last_name"]),
+            "customer_name" : cust_name,
             "woocommerce_customer_id": cust_id,
             "sync_with_woocommerce": 0,
             "customer_group": woocommerce_settings.customer_group,
             "territory": frappe.utils.nestedset.get_root_of("Territory"),
             "customer_type": _("Individual")
-        })
-        customer.flags.ignore_mandatory = True
-        customer.insert()
+        }, store_nif)
         
         if customer:
             create_customer_address(customer, woocommerce_order)
@@ -174,10 +180,19 @@ def create_sales_order(woocommerce_order, woocommerce_settings, company=None):
     id = str(woocommerce_order.get("customer_id"))
     customer = frappe.get_all("Customer", filters=[["woocommerce_customer_id", "=", id]], fields=['name'])
     backup_customer = frappe.get_all("Customer", filters=[["woocommerce_customer_id", "=", "Guest of Order-ID: {0}".format(woocommerce_order.get("id"))]], fields=['name'])
+    billing = woocommerce_order.get("billing") or {}
+    matched_customer = None
+    if not customer and not backup_customer:
+        # store customer matched to an existing ERPNext customer that carries another store id
+        matched_customer = find_matching_customer(billing.get("email"),
+            "{0} {1}".format(billing.get("first_name") or "", billing.get("last_name") or "").strip(),
+            get_store_nif(billing, {"meta_data": woocommerce_order.get("meta_data")}))
     if customer:
         customer = customer[0]['name']
     elif backup_customer:
         customer = backup_customer[0]['name']
+    elif matched_customer:
+        customer = matched_customer
     else:
         # the customer could not be created (see the create customer error log); do not
         # try to build a Sales Order without one

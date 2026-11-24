@@ -242,12 +242,13 @@ def get_woocommerce_customers(ignore_filter_conditions=False):
     if not ignore_filter_conditions:
         filter_condition = get_filtering_condition()
 
-        response = get_request_request('customers?per_page={0}&{1}'.format(_per_page,filter_condition))
-        woocommerce_customers.extend(response.json())
+    # the requests used to sit inside the if above, so asking for all customers returned []
+    response = get_request_request('customers?per_page={0}&{1}'.format(_per_page,filter_condition))
+    woocommerce_customers.extend(response.json())
 
-        for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
-            response = get_request_request('customers?per_page={0}&page={1}&{2}'.format(_per_page,page_idx+1,filter_condition))
-            woocommerce_customers.extend(response.json())
+    for page_idx in range(1, cint(response.headers.get('X-WP-TotalPages')) or 1):
+        response = get_request_request('customers?per_page={0}&page={1}&{2}'.format(_per_page,page_idx+1,filter_condition))
+        woocommerce_customers.extend(response.json())
 
     return woocommerce_customers
 

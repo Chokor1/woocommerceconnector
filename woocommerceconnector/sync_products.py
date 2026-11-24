@@ -517,14 +517,22 @@ def sync_item_with_woocommerce(item, price_list, warehouse, woocommerce_item=Non
     if not item.get("woocommerce_product_id"):
         item_data["status"] = "draft"
 
-        create_new_item_to_woocommerce(item, item_data, erp_item, variant_item_name_list)
+        response = create_new_item_to_woocommerce(item, item_data, erp_item, variant_item_name_list)
+        if getattr(erp_item.flags, "linked_existing_sku", False) and not item.get("has_variants"):
+            # an existing store product was linked instead of created: hide it if unpriced
+            apply_price_visibility(erp_item.woocommerce_product_id, bool(item_data.get("regular_price")), response)
 
     else:
         item_data["id"] = item.get("woocommerce_product_id")
         try:
             response = put_request("products/{0}".format(item.get("woocommerce_product_id")), item_data)
+            if is_duplicate_sku_error(response):
+                # another store product already holds this SKU (e.g. the linked one is a
+                # stray copy): move the link to the product that owns the SKU
+                response = link_existing_sku_product(erp_item, response, item_data)
             if not item.get("has_variants"):
-                apply_price_visibility(item.get("woocommerce_product_id"), bool(item_data.get("regular_price")), response)
+                apply_price_visibility(erp_item.woocommerce_product_id or item.get("woocommerce_product_id"),
+                    bool(item_data.get("regular_price")), response)
 
         except requests.exceptions.HTTPError as e:
             if e.args[0] and (e.args[0].startswith("404") or e.args[0].startswith("400")):
@@ -564,16 +572,16 @@ def sync_item_with_woocommerce(item, price_list, warehouse, woocommerce_item=Non
 def create_new_item_to_woocommerce(item, item_data, erp_item, variant_item_name_list):
     new_item = post_request("products", item_data)
 
+    if is_duplicate_sku_error(new_item):
+        # the store already has a product with this SKU: link to it instead of failing
+        # (and retrying) every hour
+        return link_existing_sku_product(erp_item, new_item, item_data)
+
     if not (isinstance(new_item, dict) and new_item.get("id")):
         # post_request returns the error body instead of raising. Saving here stored an
         # empty id (and bumped Item.modified, so the item was re-sent every hour).
-        error = new_item if isinstance(new_item, dict) else {}
-        hint = ""
-        if error.get("code") == "product_invalid_sku":
-            hint = " The SKU already exists on the website (product id {0}); link that product to this item (WooCommerce Product ID) or change the SKU.".format(
-                (error.get("data") or {}).get("resource_id"))
-        raise woocommerceError("WooCommerce did not create product for item {0}: {1}.{2}".format(
-            erp_item.name, error.get("message") or new_item, hint))
+        raise woocommerceError("WooCommerce did not create product for item {0}: {1}".format(
+            erp_item.name, (new_item.get("message") if isinstance(new_item, dict) else None) or new_item))
 
     erp_item.woocommerce_product_id = new_item.get("id")
 
@@ -582,6 +590,40 @@ def create_new_item_to_woocommerce(item, item_data, erp_item, variant_item_name_
 
     erp_item.save()
     #update_variant_item(new_item, variant_item_name_list)
+    return new_item
+
+def is_duplicate_sku_error(response):
+    return isinstance(response, dict) and response.get("code") == "product_invalid_sku" \
+        and bool((response.get("data") or {}).get("resource_id"))
+
+def link_existing_sku_product(erp_item, error, item_data):
+    """Link erp_item to the store product that already holds its SKU (WooCommerce gives
+    its id as data.resource_id), then send the item data to that product.
+    Refuses when that product is already linked to a different ERPNext item."""
+    product_id = cstr((error.get("data") or {}).get("resource_id"))
+    other = frappe.db.get_value("Item", {"woocommerce_product_id": product_id, "name": ("!=", erp_item.name)}, "name")
+    if other:
+        raise woocommerceError("SKU {0} of item {1} belongs to store product {2}, which is already linked to item {3}; fix the duplicate by hand".format(
+            item_data.get("sku"), erp_item.name, product_id, other))
+
+    previous = erp_item.woocommerce_product_id
+    # db.set_value: no Item validation, which could fail for unrelated reasons
+    frappe.db.set_value("Item", erp_item.name, "woocommerce_product_id", product_id)
+    erp_item.woocommerce_product_id = product_id
+    erp_item.flags.linked_existing_sku = True
+
+    # never change the visibility of a live product here; the price rule decides that
+    data = {k: v for k, v in item_data.items() if k not in ("id", "status")}
+    response = put_request("products/{0}".format(product_id), data)
+    frappe.db.commit()
+    make_woocommerce_log(title="Linked item {0} to existing store product {1}".format(erp_item.name, product_id),
+        status="Success", method="link_existing_sku_product",
+        message="The store already had a product with SKU {0} (id {1}). Item {2} is now linked to it (was: {3}).".format(
+            item_data.get("sku"), product_id, erp_item.name, previous or "not linked"))
+    if isinstance(response, dict) and response.get("code"):
+        raise woocommerceError("Linked item {0} to store product {1}, but updating it failed: {2}".format(
+            erp_item.name, product_id, response.get("message")))
+    return response
 
 def sync_item_image(item):
     image_info = {
@@ -879,30 +921,33 @@ def get_product_update_dict_and_resource(woocommerce_product_id, woocommerce_var
     return item_data, resource
 
 def add_w_id_to_erp():
-    # purge WooCommerce IDs so that there cannot be any conflict
-    # purge_ids = """UPDATE `tabItem`
-    #         SET `woocommerce_product_id` = NULL, `woocommerce_variant_id` = NULL;"""
-    # frappe.db.sql(purge_ids)
-    # frappe.db.commit()
-
-    # loop through all items on WooCommerce and get their IDs (matched by barcode)
-    woo_items = get_woocommerce_items()
-    make_woocommerce_log(title="Syncing IDs", status="Started", method="add_w_id_to_erp", message='Item: {0}'.format(woo_items),
-        request_data={}, exception=True)
+    """Link ERPNext items to the store products with the same SKU (item_code).
+    Reads every store product (any status, any modification date): the filtered list
+    used before only held products changed since the last sync, so older ones were
+    never linked. Only IDs are written; the sync checkboxes are left as they are."""
+    woo_items = get_woocommerce_items(ignore_filter_conditions=True)
+    linked, variants_linked, not_found = 0, 0, []
     for woocommerce_item in woo_items:
-        update_item = """UPDATE `tabItem`
-            SET `woocommerce_product_id` = '{0}'
-            WHERE `item_code` = '{1}';""".format(woocommerce_item.get("id"), woocommerce_item.get("sku"))
-        frappe.db.sql(update_item)
+        sku = (woocommerce_item.get("sku") or "").strip()
+        if sku:
+            if frappe.db.exists("Item", sku):
+                frappe.db.sql("""UPDATE `tabItem` SET `woocommerce_product_id` = %s WHERE `item_code` = %s""",
+                    (cstr(woocommerce_item.get("id")), sku))
+                linked += 1
+            else:
+                not_found.append("{0} (id {1})".format(sku, woocommerce_item.get("id")))
+        if woocommerce_item.get("type") == "variable":
+            for woocommerce_variant in get_woocommerce_item_variants(woocommerce_item.get("id")):
+                variant_sku = (woocommerce_variant.get("sku") or "").strip()
+                if variant_sku and frappe.db.exists("Item", variant_sku):
+                    frappe.db.sql("""UPDATE `tabItem` SET `woocommerce_variant_id` = %s, `woocommerce_product_id` = %s
+                        WHERE `item_code` = %s""", (cstr(woocommerce_variant.get("id")), cstr(woocommerce_item.get("id")), variant_sku))
+                    variants_linked += 1
         frappe.db.commit()
-        for woocommerce_variant in get_woocommerce_item_variants(woocommerce_item.get("id")):
-            update_variant = """UPDATE `tabItem`
-                SET `woocommerce_variant_id` = '{0}', `woocommerce_product_id` = '{1}'
-                WHERE `item_code` = '{2}';""".format(woocommerce_variant.get("id"), woocommerce_item.get("id"), woocommerce_variant.get("sku"))
-            frappe.db.sql(update_variant)
-            frappe.db.commit()
-    make_woocommerce_log(title="IDs synced", status="Success", method="add_w_id_to_erp", message={},
-        request_data={}, exception=True)
+    make_woocommerce_log(title="IDs synced: {0} products, {1} variants linked".format(linked, variants_linked),
+        status="Success", method="add_w_id_to_erp",
+        message="Store products read: {0}\nLinked products: {1}\nLinked variants: {2}\nStore SKUs with no ERPNext item ({3}):\n{4}".format(
+            len(woo_items), linked, variants_linked, len(not_found), "\n".join(not_found)))
 
 def rewrite_stock_uom_from_wc_unit():
     woocommerce_settings = frappe.get_doc("WooCommerce Config", "WooCommerce Config")

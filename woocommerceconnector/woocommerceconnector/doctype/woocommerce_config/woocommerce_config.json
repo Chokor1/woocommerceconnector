@@ -63,7 +63,8 @@
   "import_payment",
   "section_advanced",
   "sync_timeout",
-  "trigger_update_item_stock"
+  "trigger_update_item_stock",
+  "log_retention_days"
  ],
  "fields": [
   {
@@ -410,6 +411,13 @@
    "label": "Enable trigger to update item stock"
   },
   {
+   "default": "30",
+   "description": "woocommerce Log rows older than this many days are deleted every day (0 = keep everything)",
+   "fieldname": "log_retention_days",
+   "fieldtype": "Int",
+   "label": "Keep sync logs for (days)"
+  },
+  {
    "default": "0",
    "fieldname": "sync_only_published",
    "fieldtype": "Check",
@@ -417,7 +425,7 @@
   }
  ],
  "issingle": 1,
- "modified": "2022-03-18 20:36:00.328416",
+ "modified": "2026-11-24 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "WooCommerceConnector",
  "name": "WooCommerce Config",

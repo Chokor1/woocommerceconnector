@@ -83,7 +83,8 @@ scheduler_events = {
 		"woocommerceconnector.api.check_hourly_sync"
 	],
 	"daily": [
-		"woocommerceconnector.website_refresh.daily_refresh_website_products"
+		"woocommerceconnector.website_refresh.daily_refresh_website_products",
+		"woocommerceconnector.utils.delete_old_woocommerce_logs"
 	]
 }
 
