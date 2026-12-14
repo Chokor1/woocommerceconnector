@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "checked_on",
+  "status",
+  "trigger_source",
+  "duration",
+  "error",
+  "store_products",
+  "linked",
+  "in_sync",
+  "stock_different",
+  "price_different",
+  "conflicts",
+  "only_erp",
+  "only_store",
+  "orders_missing"
+ ],
+ "fields": [
+  {
+   "fieldname": "checked_on",
+   "fieldtype": "Datetime",
+   "label": "Checked On",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "OK\nFailed",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "trigger_source",
+   "fieldtype": "Data",
+   "label": "Started By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "duration",
+   "fieldtype": "Float",
+   "label": "Seconds",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "store_products",
+   "fieldtype": "Int",
+   "label": "Store Products",
+   "read_only": 1
+  },
+  {
+   "fieldname": "linked",
+   "fieldtype": "Int",
+   "label": "Linked",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "in_sync",
+   "fieldtype": "Int",
+   "label": "In Sync",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_different",
+   "fieldtype": "Int",
+   "label": "Stock Different",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "price_different",
+   "fieldtype": "Int",
+   "label": "Price Different",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "conflicts",
+   "fieldtype": "Int",
+   "label": "Conflicts",
+   "read_only": 1
+  },
+  {
+   "fieldname": "only_erp",
+   "fieldtype": "Int",
+   "label": "Only in ERPNext",
+   "read_only": 1
+  },
+  {
+   "fieldname": "only_store",
+   "fieldtype": "Int",
+   "label": "Only on the Store",
+   "read_only": 1
+  },
+  {
+   "fieldname": "orders_missing",
+   "fieldtype": "Int",
+   "label": "Orders Not Imported",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WooCommerceConnector",
+ "name": "WooCommerce Sync Check",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "checked_on",
+ "sort_order": "DESC",
+ "title_field": "status",
+ "track_changes": 0,
+ "autoname": "hash"
+}

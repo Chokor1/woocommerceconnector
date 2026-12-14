@@ -1,0 +1,152 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "product_id",
+  "parent_id",
+  "product_type",
+  "sku",
+  "product_name",
+  "status",
+  "regular_price",
+  "sale_price",
+  "manage_stock",
+  "stock_quantity",
+  "stock_status",
+  "permalink",
+  "image",
+  "store_modified",
+  "hidden_by_erp",
+  "checked_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "product_id",
+   "fieldtype": "Data",
+   "label": "Product ID",
+   "unique": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "parent_id",
+   "fieldtype": "Data",
+   "label": "Parent Product ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "product_type",
+   "fieldtype": "Data",
+   "label": "Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sku",
+   "fieldtype": "Data",
+   "label": "SKU",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "product_name",
+   "fieldtype": "Small Text",
+   "label": "Name",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "label": "Status",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "regular_price",
+   "fieldtype": "Float",
+   "label": "Regular Price",
+   "precision": "4",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sale_price",
+   "fieldtype": "Float",
+   "label": "Sale Price",
+   "precision": "4",
+   "read_only": 1
+  },
+  {
+   "fieldname": "manage_stock",
+   "fieldtype": "Check",
+   "label": "Stock Tracked",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_quantity",
+   "fieldtype": "Int",
+   "label": "Stock Quantity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_status",
+   "fieldtype": "Data",
+   "label": "Stock Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "permalink",
+   "fieldtype": "Small Text",
+   "label": "Link",
+   "read_only": 1
+  },
+  {
+   "fieldname": "image",
+   "fieldtype": "Small Text",
+   "label": "Image",
+   "read_only": 1
+  },
+  {
+   "fieldname": "store_modified",
+   "fieldtype": "Datetime",
+   "label": "Changed on the Store",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hidden_by_erp",
+   "fieldtype": "Check",
+   "label": "Hidden by ERPNext (no price)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checked_on",
+   "fieldtype": "Datetime",
+   "label": "Read On",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WooCommerceConnector",
+ "name": "WooCommerce Store Product",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "title_field": "product_name",
+ "track_changes": 0,
+ "autoname": "field:product_id"
+}

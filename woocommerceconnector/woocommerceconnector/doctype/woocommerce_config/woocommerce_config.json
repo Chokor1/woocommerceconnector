@@ -64,7 +64,9 @@
   "section_advanced",
   "sync_timeout",
   "trigger_update_item_stock",
-  "log_retention_days"
+  "log_retention_days",
+  "auto_correct_differences",
+  "alert_email"
  ],
  "fields": [
   {
@@ -422,10 +424,24 @@
    "fieldname": "sync_only_published",
    "fieldtype": "Check",
    "label": "Only sync published items"
+  },
+  {
+   "default": "0",
+   "description": "After each hourly sync the store is read again. When on, price and stock that still differ from ERPNext are sent straight away instead of waiting for the daily refresh",
+   "fieldname": "auto_correct_differences",
+   "fieldtype": "Check",
+   "label": "Correct remaining differences after every sync"
+  },
+  {
+   "description": "Gets an e-mail when a sync fails or a paid order cannot be imported (the same problem at most every 6 hours)",
+   "fieldname": "alert_email",
+   "fieldtype": "Data",
+   "label": "Send problem alerts to",
+   "options": "Email"
   }
  ],
  "issingle": 1,
- "modified": "2026-11-24 13:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "WooCommerceConnector",
  "name": "WooCommerce Config",

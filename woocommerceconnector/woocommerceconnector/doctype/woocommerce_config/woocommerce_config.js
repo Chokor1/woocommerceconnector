@@ -145,6 +145,10 @@ frappe.ui.form.on("WooCommerce Config", {
         }
 
         // add buttons
+        frm.add_custom_button(__("Open Dashboard"), function(){
+            window.open("/woocommerce", "_blank");
+        })
+
         frm.add_custom_button(__("WooCommerce Log"), function(){
             frappe.set_route("List", "woocommerce Log");
         })

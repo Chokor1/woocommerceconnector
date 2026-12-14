@@ -86,13 +86,29 @@ def _make_woocommerce_log(title, status, method, message, exception, name, reque
 		log.save(ignore_permissions=True)
 		frappe.db.commit()
 
-def delete_old_woocommerce_logs():
-	"""Daily: delete woocommerce Log rows older than WooCommerce Config.log_retention_days
-	(default 30, 0 = keep). Deleted in chunks so a large backlog does not hold long locks."""
+def send_alert(subject, message):
+	"""E-mail WooCommerce Config.alert_email; the same subject at most once every 6 hours."""
+	recipient = frappe.db.get_single_value("WooCommerce Config", "alert_email")
+	key = "woocommerce_alert|{0}".format(subject)
+	if not recipient or frappe.cache().get_value(key, expires=True):
+		return False
+	frappe.cache().set_value(key, 1, expires_in_sec=6 * 3600)
+	frappe.sendmail(recipients=[recipient], subject="{0} ({1})".format(subject, frappe.local.site),
+		message="<p>{0}</p><p><a href=\"{1}\">{1}</a></p>".format(
+			frappe.utils.escape_html(cstr(message)), frappe.utils.get_url("/woocommerce")))
+	frappe.db.commit()
+	return True
+
+def get_log_retention_days():
 	# raw value: get_single_value casts a never-saved Int to 0, which would mean "keep all"
 	raw = frappe.db.sql("""SELECT `value` FROM `tabSingles`
 		WHERE `doctype` = 'WooCommerce Config' AND `field` = 'log_retention_days'""")
-	days = cint(raw[0][0]) if raw and raw[0][0] not in (None, "") else 30
+	return cint(raw[0][0]) if raw and raw[0][0] not in (None, "") else 30
+
+def delete_old_woocommerce_logs():
+	"""Daily: delete woocommerce Log rows older than WooCommerce Config.log_retention_days
+	(default 30, 0 = keep). Deleted in chunks so a large backlog does not hold long locks."""
+	days = get_log_retention_days()
 	if days <= 0:
 		return 0
 	cutoff = add_days(nowdate(), -days)

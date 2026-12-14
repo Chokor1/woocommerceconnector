@@ -28,6 +28,9 @@ def daily_refresh_website_products():
     if not (settings.enable_woocommerce and settings.woocommerce_url):
         return
     refresh_website_products()
+    # show the corrected values on the dashboard instead of waiting for the next hourly read
+    from .store_check import run_check
+    run_check(trigger="Daily refresh")
 
 
 @frappe.whitelist()

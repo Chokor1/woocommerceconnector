@@ -9,6 +9,7 @@ from .exceptions import woocommerceError
 from .sync_orders import sync_orders, close_synced_woocommerce_orders
 from .sync_customers import sync_customers
 from .sync_products import sync_products, update_item_stock_qty
+from .store_check import SYNC_STATE_KEY, after_sync, set_state
 from .utils import disable_woocommerce_sync_on_exception, make_woocommerce_log, is_payment_required_error
 from frappe.utils.background_jobs import enqueue
 
@@ -34,7 +35,20 @@ def sync_woocommerce():
 
 @frappe.whitelist()
 def sync_woocommerce_resources():
+    """One sync run, followed by a fresh look at the store for the dashboard."""
+    set_state(SYNC_STATE_KEY, running=1, started_on=frappe.utils.now(),
+        ttl=max(frappe.utils.cint(frappe.db.get_single_value("WooCommerce Config", "sync_timeout")), 60))
+    try:
+        problem = run_sync()
+    finally:
+        frappe.cache().delete_value(SYNC_STATE_KEY)
+    if frappe.utils.cint(frappe.db.get_single_value("WooCommerce Config", "enable_woocommerce")) or problem:
+        after_sync(failed=problem)
+
+def run_sync():
+    """Returns None when every stage finished, else what went wrong."""
     woocommerce_settings = frappe.get_doc("WooCommerce Config")
+    problem = None
 
     make_woocommerce_log(title="Sync Job Queued", status="Queued", method=frappe.local.form_dict.cmd, message="Sync Job Queued")
     
@@ -71,12 +85,14 @@ def sync_woocommerce_resources():
                 make_woocommerce_log(title="Sync Completed", status="Success", method=frappe.local.form_dict.cmd,
                     message= "Updated {customers} customer(s), {products} item(s), {orders} order(s)".format(**frappe.local.form_dict.count_dict))
             else:
-                make_woocommerce_log(title="Sync finished with errors in: {0}".format(", ".join(failed_stages)),
+                problem = "Sync finished with errors in: {0}".format(", ".join(failed_stages))
+                make_woocommerce_log(title=problem,
                     status="Error", method="sync_woocommerce_resources",
                     message="Stages that failed: {0}. The other stages ran. Updated {customers} customer(s), {products} item(s), {orders} order(s)".format(
                         ", ".join(failed_stages), **frappe.local.form_dict.count_dict))
 
         except Exception as e:
+            problem = "The sync stopped: {0}".format(e)
             if is_payment_required_error(e):
                 make_woocommerce_log(title="woocommerce has suspended your account", status="Error",
                     method="sync_woocommerce_resources", message=_("""woocommerce has suspended your account till
@@ -96,6 +112,7 @@ def sync_woocommerce_resources():
             method="sync_woocommerce_resources",
             message=_("""woocommerce connector is not enabled. Click on 'Connect to woocommerce' to connect ERPNext and your woocommerce store."""),
             exception=True)
+    return problem
 
 def run_sync_stage(name, stage):
     """Run one sync stage. Returns True on success; logs and returns False on error.

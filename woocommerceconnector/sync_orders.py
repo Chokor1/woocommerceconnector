@@ -23,25 +23,31 @@ def sync_woocommerce_orders():
         
     for woocommerce_order_status in woocommerce_order_status_for_import:
         for woocommerce_order in get_woocommerce_orders(woocommerce_order_status):
-            so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
-            if not so:
-                try:
-                    if valid_customer_and_product(woocommerce_order):
-                        create_order(woocommerce_order, woocommerce_settings)
-                        frappe.local.form_dict.count_dict["orders"] += 1
+            import_woocommerce_order(woocommerce_order, woocommerce_settings)
 
-                except Exception as e:
-                    if is_payment_required_error(e):
-                        raise e
-                    else:
-                        make_woocommerce_log(title="order {0} not imported: {1}".format(woocommerce_order.get("id"), e), status="Error", method="sync_woocommerce_orders", message=frappe.get_traceback(),
-                            request_data=woocommerce_order, exception=True)
-                # close this order as synced, but only once it really exists in ERPNext;
-                # a failed order stays open on WooCommerce and is retried on the next sync
-                so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
-            if so:
-                close_synced_woocommerce_order(woocommerce_order.get("id"))
-                
+def import_woocommerce_order(woocommerce_order, woocommerce_settings):
+    """Create the Sales Order of one store order (if missing) and close the store order.
+    Returns the Sales Order name, or None when it could not be imported (logged)."""
+    so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
+    if not so:
+        try:
+            if valid_customer_and_product(woocommerce_order):
+                create_order(woocommerce_order, woocommerce_settings)
+                frappe.local.form_dict.count_dict["orders"] += 1
+
+        except Exception as e:
+            if is_payment_required_error(e):
+                raise e
+            else:
+                make_woocommerce_log(title="order {0} not imported: {1}".format(woocommerce_order.get("id"), e), status="Error", method="sync_woocommerce_orders", message=frappe.get_traceback(),
+                    request_data=woocommerce_order, exception=True)
+        # close this order as synced, but only once it really exists in ERPNext;
+        # a failed order stays open on WooCommerce and is retried on the next sync
+        so = frappe.db.get_value("Sales Order", {"woocommerce_order_id": woocommerce_order.get("id")}, "name")
+    if so:
+        close_synced_woocommerce_order(woocommerce_order.get("id"))
+    return so
+
 def get_woocommerce_order_status_for_import():
     status_list = []
     _status_list = frappe.db.sql("""SELECT `status` FROM `tabWooCommerce SO Status`""", as_dict=True)

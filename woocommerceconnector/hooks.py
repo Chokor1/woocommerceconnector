@@ -45,7 +45,14 @@ fixtures = ["Custom Field"]
 # ------------
 
 # before_install = "woocommerceconnector.install.before_install"
-after_install = "woocommerceconnector.after_install.create_weight_uom"
+after_install = [
+	"woocommerceconnector.after_install.create_weight_uom",
+	"woocommerceconnector.after_install.ensure_role"
+]
+after_migrate = "woocommerceconnector.after_install.ensure_role"
+
+# the dashboard page must never be cached by the browser (v13 sends no Cache-Control)
+after_request = ["woocommerceconnector.console.no_cache_console_page"]
 
 # Desk Notifications
 # ------------------

@@ -1,0 +1,62 @@
+The store address is empty in WooCommerce Config,O endereço da loja está vazio em WooCommerce Config
+The store did not answer: {0},A loja não respondeu: {0}
+The store answered {0} with a page instead of data (a firewall or maintenance page?),A loja respondeu {0} com uma página em vez de dados (firewall ou página de manutenção?)
+The store refused the API key ({0}): {1},A loja recusou a chave da API ({0}): {1}
+The store answered {0}: {1},A loja respondeu {0}: {1}
+its address could not be found,o endereço não foi encontrado
+it took too long,demorou demasiado tempo
+connection refused,ligação recusada
+its SSL certificate was not accepted,o certificado SSL não foi aceite
+The store sent something other than a list for {0},A loja não enviou uma lista para {0}
+The store announced {0} records but sent {1},A loja anunciou {0} registos mas enviou {1}
+The store sent an empty catalogue; the previous copy was kept,A loja enviou um catálogo vazio; a cópia anterior foi mantida
+WooCommerce sync problem,Problema na sincronização WooCommerce
+WooCommerce orders not imported,Encomendas WooCommerce não importadas
+"{0} store order(s) have no Sales Order in ERPNext. Open the WooCommerce dashboard, Orders.","{0} encomenda(s) da loja sem Encomenda de Venda no ERPNext. Abra o painel WooCommerce, Encomendas."
+Automatic correction,Correção automática
+Stock sync is switched off for this item,A sincronização de stock está desligada neste artigo
+Already the same,Já está igual
+Not linked to a store product,Sem produto da loja ligado
+The item is disabled in ERPNext,O artigo está desativado no ERPNext
+The store product no longer exists,O produto da loja já não existe
+Another item is linked to the same store product; fix the link first,Outro artigo está ligado ao mesmo produto da loja; corrija primeiro a ligação
+Price and stock sit on its variants,O preço e o stock estão nas variantes
+No answer for this product,Sem resposta para este produto
+{0} changes,{0} alterações
+You need the role WooCommerce Manager to use this dashboard.,Precisa da função WooCommerce Manager para usar este painel.
+You need the role WooCommerce Manager to open this page.,Precisa da função WooCommerce Manager para abrir esta página.
+Nothing selected.,Nada selecionado.
+At most {0} at a time.,No máximo {0} de cada vez.
+This log entry was already deleted.,Este registo já foi eliminado.
+The connector is switched off. Switch it on under Controls first.,O conector está desligado. Ligue-o primeiro em Controlos.
+A sync is already running.,Já está uma sincronização em curso.
+Sent to the store,Enviado para a loja
+Not found on the store,Não encontrado na loja
+Variants follow their main product,As variantes seguem o produto principal
+No price in ERPNext,Sem preço no ERPNext
+Published on the store,Publicado na loja
+Hidden from the store,Ocultado da loja
+Item {0} does not exist.,O artigo {0} não existe.
+Item {0} is disabled. Enable it first.,O artigo {0} está desativado. Ative-o primeiro.
+Store product {0} is not in the last check. Check the store again first.,O produto {0} da loja não está na última leitura. Verifique primeiro a loja de novo.
+"A variant can only be linked to a variation, and a normal item to a normal product.","Uma variante só pode ser ligada a uma variação, e um artigo normal a um produto normal."
+A product with variations can only be linked to an item that has variants.,Um produto com variações só pode ser ligado a um artigo com variantes.
+Store product {0} is already linked to item {1}. Remove that link first.,O produto {0} da loja já está ligado ao artigo {1}. Remova primeiro essa ligação.
+Item {0} is not linked.,O artigo {0} não está ligado.
+Link removed,Ligação removida
+Stock sync switched,Sincronização de stock alterada
+Sync switched,Sincronização alterada
+Item {0} does not exist or is disabled.,O artigo {0} não existe ou está desativado.
+Create the main item; its variants go with it.,Crie o artigo principal; as variantes vão com ele.
+Item {0} is already linked.,O artigo {0} já está ligado.
+Not created on the store,Não criado na loja
+Created on the store,Criado na loja
+"The order is {0} on the store, so it is not imported.","A encomenda está {0} na loja, por isso não é importada."
+See the Activity page for the reason.,Veja o motivo na página Atividade.
+Order {0} was not imported. {1},A encomenda {0} não foi importada. {1}
+Order imported,Encomenda importada
+Order {0} is not in the last check.,A encomenda {0} não está na última leitura.
+Order marked as handled,Encomenda marcada como tratada
+Order no longer marked as handled,Encomenda já não marcada como tratada
+Setting changed,Definição alterada
+Open Dashboard,Abrir painel

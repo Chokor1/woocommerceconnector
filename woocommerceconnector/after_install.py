@@ -10,3 +10,12 @@ def create_weight_uom():
 			uom = frappe.new_doc("UOM")
 			uom.uom_name = unit.title()
 			uom.insert(ignore_permissions=True)
+
+
+DASHBOARD_ROLE = "WooCommerce Manager"
+
+def ensure_role():
+	"""Role that opens the dashboard (/woocommerce) without being System Manager."""
+	if not frappe.db.exists("Role", DASHBOARD_ROLE):
+		frappe.get_doc({"doctype": "Role", "role_name": DASHBOARD_ROLE, "desk_access": 1}).insert(ignore_permissions=True)
+		frappe.db.commit()
