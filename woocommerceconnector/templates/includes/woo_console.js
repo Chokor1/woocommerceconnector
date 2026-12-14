@@ -15,7 +15,7 @@ const PATHS = {
 	gauge: "M12 14l4-4M3.3 17a9 9 0 1 1 17.4 0", box: "M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8",
 	split: "M16 3h5v5M8 3H3v5M21 3l-7 7M3 3l9 9v9", bag: "M6 7h12l1 14H5L6 7zM9 10V6a3 3 0 0 1 6 0v4", pulse: "M3 12h4l3-8 4 16 3-8h4",
 	sliders: "M4 6h10M18 6h2M16 4v4M4 12h2M10 12h10M8 10v4M4 18h8M16 18h4M14 16v4",
-	refresh: "M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5", play: "M7 4l13 8-13 8V4z", check: "M4 12.5l5 5L20 6.5",
+	trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", refresh: "M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5", play: "M7 4l13 8-13 8V4z", check: "M4 12.5l5 5L20 6.5",
 	alert: "M12 8.5v4.5M12 16.5v.01M10.3 3.9L2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z", info: "M12 11v5M12 8v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
 	x: "M6 6l12 12M18 6L6 18", search: "M20 20l-4.3-4.3M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0z", link: "M9.5 14.5l5-5M8 11l-2.5 2.5a3.5 3.5 0 0 0 5 5L13 16M16 13l2.5-2.5a3.5 3.5 0 0 0-5-5L11 8",
 	out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", side: "M4 5h16v14H4zM9 5v14", back: "M19 12H5M11 6l-6 6 6 6",
@@ -348,7 +348,7 @@ function rowHtml(r, set) {
 			erp_price: fig("", r.erp_price ? money(r.erp_price) : '<span class="dim">' + esc(t("none")) + "</span>"), store_price: fig(p, r.on_store && !r.template ? money(r.store_price) : "–"), dp: fig(p, dp && !r.disabled ? signed(dp, money) : ""), sit: '<td class="sit">' + situation(r) + "</td>" };
 		cells = colsOf(set).map((c) => td[c[0]]).join("");
 	}
-	else if (set === "store") cells = who(r.sku || t("No SKU"), r.store_name) + "<td>" + storeStatus(r) + '</td><td class="num">' + (r.store_qty == null ? '<span class="dim">' + esc(t("not counted")) + "</span>" : num(r.store_qty)) + '</td><td class="num">' + money(r.store_price) + "</td><td>" + (r.match ? "<b>" + esc(r.match.item_code) + '</b><span class="why">' + esc(r.match.disabled ? t("disabled in ERPNext") : r.match.exact ? t("same SKU") : t("almost the same SKU, check it")) + "</span>" : r.taken_by ? '<span class="why">' + esc(t("{0} is linked to another store product ({1})", r.taken_by.item_code, r.taken_by.product_id)) + "</span>" : '<span class="dim">' + esc(t("none found")) + "</span>") + '</td><td class="num">' + (r.match && !r.match.disabled ? '<button class="btn sm" data-act="link">' + icon("link") + esc(t("Link")) + "</button>" : "") + "</td>";
+	else if (set === "store") cells = who(r.sku || t("No SKU"), r.store_name) + "<td>" + storeStatus(r) + '</td><td class="num">' + (r.store_qty == null ? '<span class="dim">' + esc(t("not counted")) + "</span>" : num(r.store_qty)) + '</td><td class="num">' + money(r.store_price) + "</td><td>" + (r.match ? "<b>" + esc(r.match.item_code) + '</b><span class="why">' + esc(r.match.disabled ? t("disabled in ERPNext") : r.match.exact ? t("same SKU") : t("almost the same SKU, check it")) + "</span>" : r.taken_by ? '<span class="why">' + esc(t("{0} is linked to another store product ({1})", r.taken_by.item_code, r.taken_by.product_id)) + "</span>" : '<span class="dim">' + esc(t("none found")) + "</span>") + '</td><td class="num">' + (r.match && !r.match.disabled ? '<button class="btn sm" data-act="link">' + icon("link") + esc(t("Link")) + "</button> " : "") + (r.type === "variation" ? "" : '<button class="btn sm danger" data-act="trash" title="' + esc(t("Delete from the store")) + '" aria-label="' + esc(t("Delete {0} from the store", r.sku || r.store_name)) + '">' + icon("trash") + "</button>") + "</td>";
 	else cells = who(r.item_code, r.item_name) + "<td>" + esc(r.item_group) + '</td><td class="num">' + num(r.erp_qty) + '</td><td class="num">' + (r.erp_price ? money(r.erp_price) : '<span class="dim">' + esc(t("none")) + "</span>") + '</td><td class="sit">' + situation(r) + '</td><td class="num"><button class="btn sm" data-act="create">' + icon("send") + esc(t("Create on the store")) + "</button></td>";
 	return '<tr class="go' + (S.sel.has(id) ? " sel" : "") + '" data-key="' + esc(id) + '">' + box + cells + "</tr>";
 }
@@ -369,7 +369,7 @@ function drawRows() {
 	all.onchange = () => { rows.forEach((r) => all.checked ? S.sel.add(key(r)) : S.sel.delete(key(r))); drawRows(); };
 	$("tbody", box).onclick = (e) => {
 		const tr = e.target.closest("tr"), r = rows.find((x) => key(x) === tr.dataset.key), act = e.target.closest("[data-act]");
-		if (act) return act.dataset.act === "link" ? askLink(r, r.match.item_code) : createItems([r]);
+		if (act) return act.dataset.act === "trash" ? removeProducts([r]) : act.dataset.act === "link" ? askLink(r, r.match.item_code) : createItems([r]);
 		if (e.target.dataset.sel != null) { e.target.checked ? S.sel.add(key(r)) : S.sel.delete(key(r)); tr.classList.toggle("sel", e.target.checked); return bulk(); }
 		if (e.target.closest("td").cellIndex === 0) return $("input", tr).click();
 		openRow(r);
@@ -381,8 +381,8 @@ function bulk() {
 	const rows = selected(), set = colset(), box = $("#bulk");
 	if (!rows.length) return box.innerHTML = "";
 	const btn = (id, i, label, cls) => '<button class="btn sm ' + (cls || "") + '" data-b="' + id + '">' + (i ? icon(i) : "") + esc(t(label)) + "</button>";
-	box.innerHTML = '<div class="bulk"><b>' + esc(rows.length === 1 ? t("1 selected") : t("{0} selected", num(rows.length))) + "</b>" + (set === "linked" ? btn("push", "send", "Send price and stock", "pri") + btn("price", "", "Price only") + btn("stock", "", "Stock only") + btn("publish", "", "Publish") + btn("hide", "", "Hide") + btn("on", "", "Sync on") + btn("off", "", "Sync off") : set === "store" ? btn("link", "link", "Link to the matching items", "pri") + btn("publish", "", "Publish") + btn("hide", "", "Hide") : btn("create", "send", "Create on the store", "pri") + btn("off", "", "Do not sync")) + btn("clear", "", "Clear selection", "bare") + "</div>";
-	const run = { push: () => sendItems(rows, 1, 1), price: () => sendItems(rows, 1, 0), stock: () => sendItems(rows, 0, 1), publish: () => visibility(rows, 1), hide: () => visibility(rows, 0), on: () => switchSync(rows, 1), off: () => switchSync(rows, 0), link: () => linkMatches(rows), create: () => createItems(rows), clear: () => { S.sel.clear(); drawRows(); } };
+	box.innerHTML = '<div class="bulk"><b>' + esc(rows.length === 1 ? t("1 selected") : t("{0} selected", num(rows.length))) + "</b>" + (set === "linked" ? btn("push", "send", "Send price and stock", "pri") + btn("price", "", "Price only") + btn("stock", "", "Stock only") + btn("publish", "", "Publish") + btn("hide", "", "Hide") + btn("on", "", "Sync on") + btn("off", "", "Sync off") : set === "store" ? btn("link", "link", "Link to the matching items", "pri") + btn("publish", "", "Publish") + btn("hide", "", "Hide") + btn("trash", "trash", "Delete from the store", "danger") : btn("create", "send", "Create on the store", "pri") + btn("off", "", "Do not sync")) + btn("clear", "", "Clear selection", "bare") + "</div>";
+	const run = { push: () => sendItems(rows, 1, 1), price: () => sendItems(rows, 1, 0), stock: () => sendItems(rows, 0, 1), publish: () => visibility(rows, 1), hide: () => visibility(rows, 0), on: () => switchSync(rows, 1), off: () => switchSync(rows, 0), link: () => linkMatches(rows), trash: () => removeProducts(rows), create: () => createItems(rows), clear: () => { S.sel.clear(); drawRows(); } };
 	$$("[data-b]", box).forEach((b) => b.onclick = run[b.dataset.b]);
 }
 function exportRows() {
@@ -401,7 +401,7 @@ function ask(title, lines, button, danger) {
 		document.body.append(d); d.showModal();
 		const end = (v) => { d.close(); d.remove(); resolve(v); };
 		$("[data-yes]", d).onclick = () => end(true); $("[data-no]", d).onclick = () => end(false); d.oncancel = (e) => { e.preventDefault(); end(false); };
-		$("[data-yes]", d).focus();
+		$(danger ? "[data-no]" : "[data-yes]", d).focus(); // Enter must never confirm a risky step by accident
 	});
 }
 // Small groups one after the other: progress is real, and it can be stopped in between.
@@ -454,6 +454,18 @@ async function askLink(row, code) {
 	const r = row.kind === "only_store" ? row : null, pid = r ? r.product_id : row.product_id;
 	if (!await ask(t("Link {0}?", code), [t("Store product: {0}", (row.sku || "–") + " · " + (row.store_name || "")), t("From the next sync ERPNext controls its name, description, price and stock.")], t("Link"))) return;
 	try { await api("link_item", { item_code: code, product_id: pid }, true); toast(t("{0} is linked.", code)); S.sel.clear(); closeDrawer(); refresh(); } catch (e) { fail(e); }
+}
+async function removeProducts(rows) {
+	rows = rows.filter((r) => r.kind === "only_store" && r.type !== "variation");
+	if (!rows.length) return toast(t("Variations are deleted inside their main product in WordPress."), true);
+	const name = (r) => r.sku ? r.sku + " · " + r.store_name : r.store_name, byId = Object.fromEntries(rows.map((r) => [r.product_id, r.sku || r.store_name]));
+	const live = rows.filter((r) => r.live).length, match = rows.filter((r) => r.match && !r.match.disabled).length, more = rows.length - 6;
+	if (!await ask(rows.length === 1 ? t("Delete this product from the store?") : t("Delete {0} products from the store?", num(rows.length)), [
+		...rows.slice(0, more > 1 ? 6 : 7).map(name), more > 1 ? t("and {0} more", num(more)) : "",
+		live ? (rows.length === 1 ? t("It is published: customers can no longer see or buy it.") : t("{0} of them are published: customers can no longer see or buy those.", num(live))) : "",
+		match ? (rows.length === 1 ? t("ERPNext has a matching item ({0}). To keep selling it, link it instead.", rows[0].match.item_code) : t("{0} of them have a matching ERPNext item. To keep selling those, link them instead.", num(match))) : "",
+		t("Deleted products go to the WordPress trash (Products, Trash). You can restore them there until WordPress empties it, normally after 30 days.")], t("Delete"), true)) return;
+	await batch(t("Deleting"), rows.map((r) => r.product_id), 5, async (ids) => (await api("delete_from_store", { products: ids }, true)).results.map((r) => ({ ...r, name: byId[r.id] })));
 }
 async function linkMatches(rows) {
 	const want = rows.filter((r) => r.match && !r.match.disabled && r.match.exact), skipped = rows.length - want.length;
@@ -532,6 +544,7 @@ function actions(el, r) {
 	if (has(r, ["stock_sync_off"]) && r.sync) add(t("Switch stock sync on"), async () => { try { await api("set_sync", { items: [r.item_code], on: 1, stock_only: 1 }, true); toast(t("Saved.")); closeDrawer(); refresh(); } catch (e) { fail(e); } });
 	if (r.kind === "linked" && !r.disabled && !r.sync) add(t("Switch sync on"), () => switchSync([r], 1));
 	if (r.on_store) add(t("Read again"), async () => { try { const x = await api("recheck", { product_id: r.product_id }, true); toast(x.gone ? t("This product no longer exists on the store.") : t("Read from the store.")); closeDrawer(); refresh(); } catch (e) { fail(e); } });
+	if (r.kind === "only_store" && r.type !== "variation") add(t("Delete from the store"), () => removeProducts([r]), "danger");
 	if (r.kind === "linked") add(t("Remove link"), async () => {
 		if (!await ask(t("Remove the link of {0}?", r.item_code), [t("The item leaves the sync. Nothing is deleted on the store."), t("To link it to another store product, use “Link to another product” instead.")], t("Remove link"), true)) return;
 		try { await api("unlink_item", { item_code: r.item_code }, true); toast(t("Link removed.")); closeDrawer(); refresh(); } catch (e) { fail(e); }

@@ -426,5 +426,18 @@
 "{0} runs, {1} failed": "{0} execuções, {1} com falha",
 "{0} selected": "{0} selecionados",
 "{0} things need your attention": "{0} assuntos precisam da sua atenção",
-"{0} without an exact match are left out.": "{0} sem correspondência exata ficam de fora."
+"{0} without an exact match are left out.": "{0} sem correspondência exata ficam de fora.",
+"Delete from the store": "Eliminar da loja",
+"Delete {0} from the store": "Eliminar {0} da loja",
+"Variations are deleted inside their main product in WordPress.": "As variações são eliminadas dentro do produto principal, no WordPress.",
+"Delete this product from the store?": "Eliminar este produto da loja?",
+"Delete {0} products from the store?": "Eliminar {0} produtos da loja?",
+"and {0} more": "e mais {0}",
+"It is published: customers can no longer see or buy it.": "Está publicado: os clientes deixam de o ver e comprar.",
+"{0} of them are published: customers can no longer see or buy those.": "{0} estão publicados: os clientes deixam de os ver e comprar.",
+"ERPNext has a matching item ({0}). To keep selling it, link it instead.": "O ERPNext tem um artigo correspondente ({0}). Para continuar a vendê-lo, ligue-o em vez de eliminar.",
+"{0} of them have a matching ERPNext item. To keep selling those, link them instead.": "{0} têm um artigo correspondente no ERPNext. Para continuar a vendê-los, ligue-os em vez de eliminar.",
+"Deleted products go to the WordPress trash (Products, Trash). You can restore them there until WordPress empties it, normally after 30 days.": "Os produtos eliminados vão para o lixo do WordPress (Produtos, Lixo). Pode restaurá-los aí até o WordPress o esvaziar, normalmente após 30 dias.",
+"Delete": "Eliminar",
+"Deleting": "A eliminar"
 }

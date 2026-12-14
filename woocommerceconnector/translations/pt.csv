@@ -60,3 +60,7 @@ Order marked as handled,Encomenda marcada como tratada
 Order no longer marked as handled,Encomenda já não marcada como tratada
 Setting changed,Definição alterada
 Open Dashboard,Abrir painel
+The store did not delete it,A loja não o eliminou
+This is a variation; delete it inside its main product in WordPress,"É uma variação; elimine-a dentro do produto principal, no WordPress"
+Item {0} is linked to it. Remove that link first.,O artigo {0} está ligado a ele. Remova primeiro essa ligação.
+Deleted from the store,Eliminado da loja

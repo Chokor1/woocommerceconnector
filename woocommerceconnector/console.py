@@ -439,6 +439,71 @@ def create_on_store(item_code):
     return {"ok": True, "product_id": product_id}
 
 
+def linked_item(product_id):
+    """Any ERPNext item (disabled ones too) that uses this store product or one of its variations."""
+    found = frappe.db.sql("""SELECT name FROM `tabItem` WHERE woocommerce_product_id = %(id)s
+        OR woocommerce_variant_id = %(id)s OR woocommerce_variant_id IN (
+            SELECT name FROM `tabWooCommerce Store Product` WHERE parent_id = %(id)s) LIMIT 1""", {"id": product_id})
+    return found[0][0] if found else None
+
+
+def trash_product(client, product_id):
+    """Move one product to the WordPress trash and make sure it got there.
+    One by one on purpose: products/batch deletes permanently (it forces force=true)."""
+    path = "products/{0}".format(cint(product_id))
+    try:
+        store_request("delete", path + "?force=false", client=client)
+    except StoreError as e:
+        if "404" not in cstr(e) and "410" not in cstr(e):  # 410 = already in the trash
+            raise
+    # a redirecting store can turn DELETE into GET and still answer 200
+    try:
+        status = store_request("get", path + "?_fields=id,status", client=client)[0].get("status")
+    except StoreError as e:
+        if "404" in cstr(e):
+            return
+        raise
+    if status != "trash":
+        raise StoreError(_("The store did not delete it"))
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_from_store(products):
+    """Move store products that no ERPNext item uses to the WordPress trash."""
+    guard()
+    products = codes_from(products)
+    client = store_check.get_client()
+    results, lines = [], []
+    for product_id in products:
+        row = frappe.db.get_value("WooCommerce Store Product", product_id,
+            ["sku", "product_name", "status", "product_type"], as_dict=True)
+        item = linked_item(product_id)
+        if not row:
+            problem = _("Not found on the store")
+        elif row.product_type == "variation":
+            problem = _("This is a variation; delete it inside its main product in WordPress")
+        elif item:
+            problem = _("Item {0} is linked to it. Remove that link first.").format(item)
+        else:
+            problem = None
+        if problem:
+            results.append({"id": product_id, "ok": False, "message": problem})
+            continue
+        error = None
+        try:
+            trash_product(client, product_id)
+            frappe.db.sql("DELETE FROM `tabWooCommerce Store Product` WHERE name = %(id)s OR parent_id = %(id)s", {"id": product_id})
+            frappe.db.commit()
+        except StoreError as e:
+            error = cstr(e)
+        results.append({"id": product_id, "ok": not error, "message": error or _("Deleted")})
+        lines.append("{0} (store id {1}): {2} | {3} -> trash{4}".format(row.sku or "-", product_id, row.product_name,
+            row.status, " | FAILED: " + error if error else ""))
+    if lines:
+        write_log(_("Deleted from the store"), lines, failed=any(" | FAILED: " in l for l in lines))
+    return {"results": results}
+
+
 @frappe.whitelist(methods=["POST"])
 def recheck(product_id):
     """Read one product from the store again."""
@@ -447,6 +512,8 @@ def recheck(product_id):
     path = "products/{0}/variations/{1}".format(cint(parent), cint(product_id)) if parent else "products/{0}".format(cint(product_id))
     try:
         product = store_request("get", path)[0]
+        if product.get("status") == "trash":
+            raise StoreError("404")  # in the WordPress trash = no longer on the store
     except StoreError as e:
         if "404" in cstr(e) and frappe.db.exists("WooCommerce Store Product", cstr(product_id)):
             frappe.db.sql("DELETE FROM `tabWooCommerce Store Product` WHERE name = %s", cstr(product_id))
