@@ -54,6 +54,9 @@ after_migrate = "woocommerceconnector.after_install.ensure_role"
 # the dashboard page must never be cached by the browser (v13 sends no Cache-Control)
 after_request = ["woocommerceconnector.console.no_cache_console_page"]
 
+# the desk search lists the dashboard under the plain name "WooCommerce" too
+boot_session = "woocommerceconnector.console.add_search_entry"
+
 # Desk Notifications
 # ------------------
 # See frappe.core.notifications.get_notification_config

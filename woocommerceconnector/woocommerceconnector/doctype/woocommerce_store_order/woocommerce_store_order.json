@@ -94,8 +94,9 @@
   }
  ],
  "in_create": 1,
+ "read_only": 1,
  "links": [],
- "modified": "2026-12-14 12:00:00.000000",
+ "modified": "2026-12-14 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "WooCommerceConnector",
  "name": "WooCommerce Store Order",

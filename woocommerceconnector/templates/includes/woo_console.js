@@ -91,7 +91,7 @@ const STATUS = { publish: "Published", draft: "Draft", private: "Private", pendi
 const storeStatus = (r) => !r.on_store ? tag("bad", t("Missing")) : tag(r.status === "publish" ? "ok" : "", t(STATUS[r.status] || r.status));
 
 // ------------------------------------------------------------------ state
-const S = { view: "overview", tab: "", q: "", group: "", sort: null, desc: false, sel: new Set(), limit: 100, rows: null, over: null, auto: 0, busy: {}, live: false };
+const S = { view: "overview", tab: "", q: "", group: "", sort: null, desc: false, sel: new Set(), limit: 100, stocked: true, rows: null, over: null, auto: 0, busy: {}, live: false };
 const TABS = {
 	products: [["all", "All linked", () => true], ["stock", "Stock differs", (r) => has(r, STOCK)], ["price", "Price differs", (r) => has(r, PRICE)],
 		["conflicts", "Conflicts", (r) => has(r, CONFLICT)], ["hidden", "Hidden on the store", (r) => r.on_store && !r.live && !r.disabled], ["promo", "Promotions", (r) => has(r, ["promotion"])],
@@ -288,7 +288,10 @@ async function products(current) {
 	drawTable();
 }
 const tabOf = () => { const l = TABS[S.view]; return l.find((x) => x[0] === S.tab) || l[0]; };
-const base = () => S.rows.filter((r) => S.view === "products" ? r.kind === "linked" : r.kind !== "linked");
+// "with stock" counts both sides: an item sold out in ERPNext but offered by the store must stay visible
+const stocked = (r) => r.erp_qty > 0 || r.store_qty > 0 || r.template || r.type === "variable" || has(r, ["stock_untracked"]);
+const whole = () => S.rows.filter((r) => S.view === "products" ? r.kind === "linked" : r.kind !== "linked");
+const base = () => S.stocked ? whole().filter(stocked) : whole();
 function shownRows() {
 	const q = S.q.trim().toLowerCase(), test = tabOf()[2];
 	let rows = base().filter((r) => test(r) && (!S.group || r.item_group === S.group) && (!S.calm || r.live || r.kind === "only_erp") &&
@@ -301,18 +304,25 @@ function shownRows() {
 	});
 }
 function drawTable() {
-	const tab = tabOf(), all = base(), groups = [...new Set(all.map((r) => r.item_group).filter(Boolean))].sort();
+	const tab = tabOf(), all = base(), hidden = S.stocked ? whole().filter((r) => tab[2](r) && !stocked(r)).length : 0, groups = [...new Set(all.map((r) => r.item_group).filter(Boolean))].sort();
 	const focus = document.activeElement && document.activeElement.id === "q";
 	$("#view").innerHTML = '<div class="tabs" role="tablist">' + TABS[S.view].map((x) => '<a role="tab" aria-selected="' + (x === tab) + '" class="' + (x === tab ? "on" : "") + '" href="#/' + S.view + "/" + x[0] + '">' + esc(t(x[1])) + "<em>" + num(all.filter(x[2]).length) + "</em></a>").join("") + "</div>" +
 		(HINT[tab[0]] ? '<p class="hint">' + esc(t(HINT[tab[0]])) + "</p>" : "") +
 		'<div class="bar-tools"><label class="search">' + icon("search") + '<input id="q" class="field" type="search" placeholder="' + esc(t("Code, name, SKU or store ID")) + '" aria-label="' + esc(t("Search")) + '" value="' + esc(S.q) + '"></label>' +
 		(tab[0] !== "store" ? '<select id="group" class="field" aria-label="' + esc(t("Item group")) + '"><option value="">' + esc(t("All item groups")) + "</option>" + groups.map((g) => "<option" + (g === S.group ? " selected" : "") + ">" + esc(g) + "</option>").join("") + "</select>" : "") +
 		(tab[0] !== "erp" && tab[0] !== "hidden" ? '<label class="chk"><input type="checkbox" id="calm"' + (S.calm ? " checked" : "") + "> " + esc(t("Only published")) + "</label>" : "") +
+		'<label class="chk" title="' + esc(t("Stock in ERPNext or on the store")) + '"><input type="checkbox" id="stocked"' + (S.stocked ? " checked" : "") + "> " + esc(t("Only with stock")) + "</label>" +
+		(hidden ? '<span class="dim">' + esc(hidden === 1 ? t("1 without stock hidden") : t("{0} without stock hidden", num(hidden))) + "</span>" : "") +
 		'<div class="end"><span id="shown"></span><button class="btn sm" id="csv">' + icon("file") + esc(t("Export")) + '</button></div></div><div id="bulk"></div><div class="table" id="table"></div>';
 	$("#q").oninput = (e) => { S.q = e.target.value; S.limit = 100; drawRows(); };
 	if (focus) { $("#q").focus(); $("#q").setSelectionRange(S.q.length, S.q.length); }
 	if ($("#group")) $("#group").onchange = (e) => { S.group = e.target.value; S.limit = 100; drawRows(); };
 	if ($("#calm")) $("#calm").onchange = (e) => { S.calm = e.target.checked; S.limit = 100; drawRows(); };
+	$("#stocked").onchange = (e) => {
+		S.stocked = e.target.checked; S.limit = 100;
+		if (S.stocked) S.rows.forEach((r) => stocked(r) || S.sel.delete(key(r))); // never act on rows out of sight
+		drawTable(); $("#stocked").focus();
+	};
 	$("#csv").onclick = exportRows;
 	drawRows();
 }
@@ -346,9 +356,9 @@ function drawRows() {
 	const rows = S.shown = shownRows(), set = colset(), box = $("#table");
 	$("#shown").textContent = rows.length === 1 ? t("1 product") : t("{0} products", num(rows.length));
 	if (!rows.length) {
-		const filtered = S.q || S.group || S.calm, none = !S.copy && S.view !== "oneside";
-		box.innerHTML = '<div class="empty">' + icon(filtered || none ? "search" : "check") + "<b>" + esc(filtered ? t("Nothing matches these filters") : none ? t("The store has not been read yet") : t("Nothing here")) + "</b><p>" + esc(filtered ? t("Try a shorter search, or clear the filters.") : none ? t("Read it once to compare it with ERPNext.") : t("No product is in this situation right now.")) + "</p>" + (filtered ? '<button class="btn">' + esc(t("Clear filters")) + "</button>" : none ? '<button class="btn pri">' + esc(t("Read the store now")) + "</button>" : "") + "</div>";
-		if ($(".btn", box)) $(".btn", box).onclick = filtered ? () => { S.q = S.group = ""; S.calm = false; drawTable(); } : startCheck;
+		const filtered = S.q || S.group || S.calm, none = !S.copy && S.view !== "oneside", noStock = !filtered && !none && S.stocked && whole().some(tabOf()[2]);
+		box.innerHTML = '<div class="empty">' + icon(filtered || none ? "search" : "check") + "<b>" + esc(filtered ? t("Nothing matches these filters") : none ? t("The store has not been read yet") : noStock ? t("Nothing with stock here") : t("Nothing here")) + "</b><p>" + esc(filtered ? t("Try a shorter search, or clear the filters.") : none ? t("Read it once to compare it with ERPNext.") : noStock ? t("The products in this list have no stock on either side.") : t("No product is in this situation right now.")) + "</p>" + (noStock ? '<button class="btn">' + esc(t("Show them")) + "</button>" : filtered ? '<button class="btn">' + esc(t("Clear filters")) + "</button>" : none ? '<button class="btn pri">' + esc(t("Read the store now")) + "</button>" : "") + "</div>";
+		if ($(".btn", box)) $(".btn", box).onclick = noStock ? () => { S.stocked = false; drawTable(); } : filtered ? () => { S.q = S.group = ""; S.calm = false; drawTable(); } : startCheck;
 		return bulk();
 	}
 	const sorted = (c) => S.sort === c[0] ? icon(S.desc ? "down" : "up") : "";

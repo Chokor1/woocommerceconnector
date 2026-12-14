@@ -39,6 +39,14 @@ def no_cache_console_page(response=None, request=None):
         response.headers["Cache-Control"] = "no-store, max-age=0"
 
 
+def add_search_entry(bootinfo):
+    """Desk search ranks short titles first: typing "woocommerce" must show the dashboard on
+    top, above the log lists. Only for users who may open its Page."""
+    pages = bootinfo.get("page_info") or {}
+    if "woocommerce-dashboard" in pages:
+        pages["woocommerce"] = dict(pages["woocommerce-dashboard"], title="WooCommerce", route="woocommerce-dashboard")
+
+
 @contextmanager
 def as_administrator():
     """The sync always runs as Administrator; reused pieces of it need the same rights
